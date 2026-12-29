@@ -18,6 +18,18 @@ interface BackupJson {
   exportedAt: number;
 }
 
+// 多次导出共用同一文件，按顺序写入。
+let pendingBackup: Promise<void> = Promise.resolve();
+
+async function writeBackup(filePath: string, data: string): Promise<void> {
+  const file: fs.File = await fs.open(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
+  try {
+    await fs.write(file.fd, data);
+  } finally {
+    await fs.close(file);
+  }
+}
+
 @Component
 export struct SettingsPage {
   /** 三态主题模式：0=跟随系统 1=浅色 2=深色（EntryAbility 已持久化） */
@@ -298,12 +310,9 @@ export struct SettingsPage {
       const ctx = getContext(this) as common.UIAbilityContext;
       const filePath = ctx.filesDir + '/mistake_backup.json';
       const data = await this.buildJson();
-      const fd = fs.openSync(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
-      try {
-        fs.writeSync(fd.fd, data);
-      } finally {
-        fs.closeSync(fd.fd);
-      }
+      const write: () => Promise<void> = () => writeBackup(filePath, data);
+      pendingBackup = pendingBackup.then(write, write);
+      await pendingBackup;
       promptAction.showToast({ message: '已导出：' + filePath, duration: 2500 });
     } catch (e) {
       console.error('exportBackup failed: ' + JSON.stringify(e));
