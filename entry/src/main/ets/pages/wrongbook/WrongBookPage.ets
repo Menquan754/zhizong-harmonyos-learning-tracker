@@ -231,13 +231,13 @@ export struct WrongBookPage {
         e.time = dateFull(it.createdTime);
         arr.push(e);
       }
-      const fd = fs.openSync(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
+      const file: fs.File = await fs.open(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
       try {
-        fs.writeSync(fd.fd, JSON.stringify(arr));
+        await fs.write(file.fd, JSON.stringify(arr));
       } finally {
-        fs.closeSync(fd.fd);
+        await fs.close(file);
       }
-      promptAction.showToast({ message: '已导出 ' + this.items.length + ' 条错题', duration: 2000 });
+      promptAction.showToast({ message: '已导出 ' + arr.length + ' 条错题', duration: 2000 });
     } catch (e) {
       console.error('exportJson failed: ' + JSON.stringify(e));
       promptAction.showToast({ message: '导出失败，请重试', duration: 2000 });
